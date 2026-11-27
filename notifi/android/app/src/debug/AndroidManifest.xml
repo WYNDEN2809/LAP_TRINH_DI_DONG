@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Chỉ cho phép HTTP (cleartext) ở bản debug để gọi backend nội bộ (spec §12.5). -->
+    <application android:usesCleartextTraffic="true" />
+
+</manifest>

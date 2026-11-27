@@ -1,0 +1,155 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: notifi-postgres
+    environment:
+      POSTGRES_DB: notifi
+      POSTGRES_USER: notifi
+      POSTGRES_PASSWORD: notifi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifi -d notifi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: notifi-redis
+    # Redis chỉ bind trong mạng nội bộ Docker (không publish cổng 6379 ra host/LAN).
+    # Bật AOF để giữ job QUEUED / RETRY_WAIT khi container Redis khởi động lại.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./server
+    container_name: notifi-api
+    env_file:
+      - ./server/.env
+    ports:
+      - "8000:8000"
+    environment:
+      DB_BACKEND: postgres
+      DATABASE_URL: postgresql://notifi:notifi@postgres:5432/notifi
+      DATABASE_PATH: /app/data/notifi.db
+      DB_POOL_MIN: "2"
+      DB_POOL_MAX: "10"
+      REDIS_URL: redis://redis:6379/0
+      REDIS_QUEUE_NAME: notifi
+      QUEUE_NAME: notifi
+      RETRY_BASE_SEC: "5"
+      RETRY_MAX_SEC: "120"
+      RETRY_MAX_ATTEMPTS: "3"
+      RETRY_JITTER: "on"
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
+      FCM_CREDENTIALS_PATH: /run/secrets/firebase-service-account.json
+      FCM_CALL_TIMEOUT: "20"
+      AUTH_MODE: "off"
+      IDEMPOTENCY_TTL_HOURS: "24"
+    volumes:
+      - ./server/app:/app/app
+      - ./server/static:/app/static
+      - ./server/alembic:/app/alembic
+      - ./server/alembic.ini:/app/alembic.ini
+      - ./server/data:/app/data
+      - ./server/tests:/app/tests
+      - ./scripts:/app/scripts
+      - ${USERPROFILE}/.notifi:/run/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./server
+    environment:
+      DB_BACKEND: postgres
+      DATABASE_URL: postgresql://notifi:notifi@postgres:5432/notifi
+      DATABASE_PATH: /app/data/notifi.db
+      DB_POOL_MIN: "1"
+      DB_POOL_MAX: "5"
+      REDIS_URL: redis://redis:6379/0
+      REDIS_QUEUE_NAME: notifi
+      QUEUE_NAME: notifi
+      RETRY_BASE_SEC: "5"
+      RETRY_MAX_SEC: "120"
+      RETRY_MAX_ATTEMPTS: "3"
+      RETRY_JITTER: "on"
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
+      FCM_CREDENTIALS_PATH: /run/secrets/firebase-service-account.json
+      FCM_CALL_TIMEOUT: "20"
+    volumes:
+      - ./server/app:/app/app
+      - ./server/data:/app/data
+      - ${USERPROFILE}/.notifi:/run/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command:
+      [
+        "rq",
+        "worker",
+        "notifi:high",
+        "notifi:default",
+        "notifi:bulk",
+        "notifi",
+        "--with-scheduler",
+        "--url",
+        "redis://redis:6379/0",
+        "--worker-class",
+        "rq.worker.Worker"
+      ]
+    restart: unless-stopped
+
+  sweeper:
+    build:
+      context: ./server
+    container_name: notifi-sweeper
+    environment:
+      DB_BACKEND: postgres
+      DATABASE_URL: postgresql://notifi:notifi@postgres:5432/notifi
+      DATABASE_PATH: /app/data/notifi.db
+      DB_POOL_MIN: "1"
+      DB_POOL_MAX: "3"
+      REDIS_URL: redis://redis:6379/0
+      REDIS_QUEUE_NAME: notifi
+      QUEUE_NAME: notifi
+      RETRY_BASE_SEC: "5"
+      RETRY_MAX_SEC: "120"
+      RETRY_MAX_ATTEMPTS: "3"
+      RETRY_JITTER: "on"
+      PROCESSING_STALE_SEC: "120"
+      UNKNOWN_STALE_SEC: "60"
+      SWEEP_INTERVAL_SEC: "30"
+      RETENTION_DAYS: "30"
+      RETENTION_BATCH_SIZE: "5000"
+    volumes:
+      - ./server/app:/app/app
+      - ./server/data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "app.sweeper"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

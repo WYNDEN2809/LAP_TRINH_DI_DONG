@@ -1,0 +1,9 @@
+# Backend Notifi (Scale Foundation - Core)
+fastapi
+uvicorn[standard]
+redis
+rq
+firebase-admin
+psycopg[binary,pool]
+alembic
+pytest

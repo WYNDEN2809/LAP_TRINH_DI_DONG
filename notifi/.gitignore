@@ -1,0 +1,32 @@
+# ── Bí mật: KHÔNG bao giờ commit ────────────────────────────────
+# Firebase service account (backend)
+secrets/
+*service-account*.json
+*firebase-adminsdk*.json
+*.pem
+.env
+.env.*
+!.env.example
+
+# Firebase Android config (chứa API key dự án)
+google-services.json
+
+# ── Dữ liệu chạy ────────────────────────────────────────────────
+server/data/
+*.db
+*.db-wal
+*.db-shm
+*.duckdb
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+
+# ── Android / Gradle / IDE ──────────────────────────────────────
+android/local.properties
+.gradle/
+build/
+.idea/
+*.iml
+.kotlin/
+captures/

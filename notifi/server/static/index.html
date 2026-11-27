@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifi — Trang điều khiển</title>
+  <link rel="stylesheet" href="/static/style.css?v=20261128-1">
+</head>
+<body id="notifi-app" data-device-id="{{WEB_DEVICE_ID}}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <span class="brand">Notifi</span>
+      </div>
+      <div class="device-bar">
+        <button type="button" class="device-id-btn" id="device-id-btn" title="Nhấn để sao chép Device ID đầy đủ">
+          Thiết bị demo <span id="device-short-id">—</span>
+        </button>
+        <span class="device-status-pill is-neutral" id="device-status-pill">
+          <span class="status-icon" id="device-status-icon" aria-hidden="true">○</span>
+          <span id="device-status-text">Đang kiểm tra…</span>
+        </span>
+        <button type="button" class="btn-secondary btn-compact" id="refresh-device-btn">
+          Làm mới
+        </button>
+        <span class="device-note">Gỡ cài lại app sẽ tạo thiết bị mới.</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="card composer-card" aria-labelledby="composer-heading">
+      <h2 class="card-title" id="composer-heading">Gửi thông báo</h2>
+
+      <div class="banner" id="form-banner" role="alert" hidden></div>
+
+      <form id="notify-form" novalidate>
+        <div class="field">
+          <div class="field-header">
+            <label for="title-input">Tiêu đề</label>
+            <span class="char-counter" id="title-counter">0/100</span>
+          </div>
+          <input
+            type="text"
+            id="title-input"
+            name="title"
+            autocomplete="off"
+            placeholder="Có bài tập mới"
+          >
+          <p class="field-error" id="title-error" hidden></p>
+        </div>
+
+        <div class="field">
+          <div class="field-header">
+            <label for="body-input">Nội dung</label>
+            <span class="char-counter" id="body-counter">0/500</span>
+          </div>
+          <textarea
+            id="body-input"
+            name="body"
+            rows="4"
+            placeholder="Nhập nội dung thông báo gửi tới thiết bị demo…"
+          ></textarea>
+          <p class="field-error" id="body-error" hidden></p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <div class="field-header">
+              <label for="mode-select">Chế độ demo</label>
+            </div>
+            <select id="mode-select" name="mode">
+              <option value="RANDOM" selected>Ngẫu nhiên (Random)</option>
+              <option value="NORMAL">Bình thường</option>
+              <option value="FAIL_FIRST_TWO">Kịch bản: lỗi 2 lần đầu</option>
+              <option value="ALWAYS_FAIL">Kịch bản: lỗi liên tục</option>
+            </select>
+            <p class="field-error" id="mode-error" hidden></p>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="count-input">Số lượng</label>
+            </div>
+            <input
+              type="number"
+              id="count-input"
+              name="count"
+              min="1"
+              max="50"
+              step="1"
+              value="1"
+            >
+            <p class="field-error" id="count-error" hidden></p>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-header">
+            <label for="priority-select">Độ ưu tiên hàng đợi</label>
+          </div>
+          <select id="priority-select" name="priority">
+            <option value="default" selected>Mặc định (default)</option>
+            <option value="high">Cao (high — OTP/Khẩn)</option>
+            <option value="bulk">Hàng loạt (bulk)</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn-primary" id="submit-btn">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+          <span id="submit-btn-text">Gửi thông báo</span>
+        </button>
+
+        <p class="form-hint">
+          Nếu không chắc yêu cầu đã được tiếp nhận, hãy xem bảng bên cạnh trước khi gửi mới.
+        </p>
+      </form>
+    </section>
+
+    <div class="monitor-column">
+      <section class="card history-card" aria-labelledby="history-heading">
+        <div class="card-header-row">
+          <div class="history-title-group">
+            <h2 class="card-title" id="history-heading">Các lần gửi gần đây</h2>
+            <span class="history-count-pill" id="history-count">0 thông báo</span>
+          </div>
+          <div class="history-header-actions">
+            <span class="auto-refresh-note" id="auto-refresh-note">Tự cập nhật mỗi 2 giây</span>
+            <button type="button" class="btn-secondary btn-compact btn-danger-outline" id="clear-all-btn" disabled>
+              Xóa tất cả
+            </button>
+          </div>
+        </div>
+
+        <div class="banner" id="list-banner" role="alert" hidden></div>
+
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Tiêu đề</th>
+                <th>Trạng thái</th>
+                <th>Lần thử</th>
+                <th>Thử lại</th>
+                <th class="col-action"></th>
+              </tr>
+            </thead>
+            <tbody id="notifications-tbody">
+              <tr>
+                <td colspan="5" class="table-empty">Đang tải…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-footer" id="table-footer" hidden>
+          <button type="button" class="btn-secondary" id="load-more-btn">
+            Tải thêm thông báo cũ hơn
+          </button>
+        </div>
+      </section>
+
+      <section class="card detail-card" aria-labelledby="detail-heading">
+        <div class="card-header-row detail-header-row">
+          <h2 class="card-title" id="detail-heading">Diễn biến</h2>
+          <span class="detail-meta" id="detail-meta"></span>
+        </div>
+        <p class="detail-body" id="detail-body" hidden></p>
+        <div id="detail-content">
+          <p class="detail-placeholder">Chọn một lần gửi ở bảng trên để xem chi tiết diễn biến các lần thử.</p>
+        </div>
+        <div class="detail-actions" id="detail-actions" hidden>
+          <button type="button" class="btn-secondary btn-detail-retry" id="detail-retry-btn" hidden>
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            <span id="detail-retry-btn-text">Gửi thử lại</span>
+          </button>
+          <button type="button" class="btn-secondary btn-danger-outline btn-detail-delete" id="detail-delete-btn">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span id="detail-delete-btn-text">Xóa thông báo</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card dlq-card" id="dlq-card" aria-labelledby="dlq-heading">
+        <div class="card-header-row">
+          <div class="history-title-group">
+            <h2 class="card-title" id="dlq-heading">Hàng đợi lỗi (DLQ)</h2>
+            <span class="history-count-pill" id="dlq-pending-count">0 chờ gửi lại</span>
+          </div>
+          <div class="history-header-actions">
+            <button type="button" class="btn-secondary btn-compact" id="refresh-dlq-btn">
+              Làm mới
+            </button>
+            <button type="button" class="btn-secondary btn-compact btn-retry-outline" id="dlq-replay-all-btn" disabled>
+              Gửi lại tất cả
+            </button>
+          </div>
+        </div>
+
+        <div class="banner" id="dlq-banner" role="alert" hidden></div>
+
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Thông báo lỗi</th>
+                <th>Mã lỗi</th>
+                <th>Trạng thái DLQ</th>
+                <th class="col-action">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="dlq-tbody">
+              <tr>
+                <td colspan="4" class="table-empty">Không có thông báo lỗi trong DLQ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js?v=20261128-1"></script>
+</body>
+</html>
